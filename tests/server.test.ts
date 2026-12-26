@@ -117,7 +117,7 @@ describe("secrecy", () => {
     for (const role of ["anon", "authenticated"]) {
       await db.pg.exec(`set role ${role}`)
       try {
-        for (const t of ["rooms", "players", "answers", "reports", "votes"]) await expect(db.pg.query(`select * from ${t}`)).rejects.toThrow("permission denied")
+        for (const t of ["rooms", "players", "answers", "reports", "votes", "suggestions"]) await expect(db.pg.query(`select * from ${t}`)).rejects.toThrow("permission denied")
         await expect(db.pg.query("select room_snapshot('X', gen_random_uuid())")).rejects.toThrow("permission denied")
       } finally {
         await db.pg.exec("reset role; set role service_role")

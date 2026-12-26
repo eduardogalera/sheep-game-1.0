@@ -16,6 +16,8 @@ export interface Question {
   options?: { id: string; text: string }[]
   /** Open questions: answers the question rules out, such as "except cheese". */
   forbidden?: string[]
+  /** The suggestion it was picked from. Players never receive this. */
+  from?: string
 }
 
 export interface Round {

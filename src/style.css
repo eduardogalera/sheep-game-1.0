@@ -130,6 +130,7 @@ nav { display: grid; grid-template-columns: 1fr 2fr; gap: 0.7rem; }
 .sticky.stack { z-index: 2; }
 
 .round-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.round-head h3, .round-head .inline { white-space: nowrap; }
 .round-head h3 { margin: 0; font-size: 1.3rem; }
 .inline, .check { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; }
 .check { min-height: 44px; }
@@ -176,3 +177,15 @@ summary small { color: var(--soft); font-weight: 550; }
 details.card { display: block; }
 details.card[open] > :not(summary) { margin-top: 0.8rem; }
 .sticky .save { background: var(--card); border-radius: 12px; padding: 0.2rem 0.8rem; justify-self: center; }
+
+.also { display: block; }
+.also:empty { display: none; }
+.sent { background: var(--go); color: var(--go-ink); border-radius: 12px; padding: 0.6rem 0.9rem; font-weight: 700; }
+.picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; max-height: 48dvh; overflow: auto; }
+.picks label { display: flex; align-items: center; gap: 0.75rem; min-height: 52px; padding: 0.55rem 0.8rem; border-radius: 12px; background: var(--field); cursor: pointer; }
+.picks label.on { background: var(--go); color: var(--go-ink); }
+.picks input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: #1d2540; }
+.picks span { overflow-wrap: anywhere; min-width: 0; }
+.picks small { display: block; font-weight: 550; font-size: 0.92rem; color: var(--soft); }
+.picks .on small { color: inherit; }
+select { flex: 1; min-height: 50px; padding: 0.4rem 0.7rem; border: 3px solid var(--line); border-radius: 14px; background: var(--field); font: inherit; color: inherit; }

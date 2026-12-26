@@ -3,13 +3,16 @@ import type { Question, Round } from "../supabase/functions/_shared/engine"
 import { MAX_QUESTIONS, newId, parse, problems } from "../supabase/functions/_shared/questions"
 import { sampleRounds } from "../supabase/functions/_shared/sample"
 import type { EditorStore } from "./editorStore"
+import type { Suggestion } from "../supabase/functions/_shared/handler"
 import { errorText, type Lang, type Texts } from "./i18n"
+import { PickSuggestions } from "./Suggest"
 import { Dialog } from "./ui"
 
-export function Editor({ editor, t, lang, onDone }: { editor: EditorStore; t: Texts; lang: Lang; onDone: () => void }) {
+export function Editor({ editor, t, lang, loadSuggestions, onDone }: { editor: EditorStore; t: Texts; lang: Lang; loadSuggestions: () => Promise<Suggestion[]>; onDone: () => void }) {
   useSyncExternalStore(editor.subscribe, editor.getVersion)
   const [openId, setOpenId] = useState<string | null>(null)
   const [pasting, setPasting] = useState(false)
+  const [picking, setPicking] = useState(false)
   const { rounds } = editor
   const total = rounds.reduce((n, r) => n + r.questions.length, 0)
   const broken = new Map(problems(rounds).map((p) => [p.question, p.code]))
@@ -33,6 +36,7 @@ export function Editor({ editor, t, lang, onDone }: { editor: EditorStore; t: Te
     <>
       <h2>{t.editorTitle}</h2>
       <p>{t.editorHint}</p>
+      {rounds.length > 0 && <button className="secondary" onClick={() => setPicking(true)}>{t.pickSuggestions}</button>}
       <div className="row">
         <button className="secondary" onClick={() => setPasting(true)}>{t.paste}</button>
         <button className="secondary" onClick={() => replaceAll(sampleRounds(lang))}>{t.useSample}</button>
@@ -114,6 +118,15 @@ export function Editor({ editor, t, lang, onDone }: { editor: EditorStore; t: Te
         </p>
         <button className="primary" onClick={onDone}>{t.editorDone(total)}</button>
       </div>
+      {picking && (
+        <PickSuggestions
+          t={t}
+          rounds={rounds}
+          load={loadSuggestions}
+          onClose={() => setPicking(false)}
+          onAdd={(i, questions) => (setRound(i, { questions: [...rounds[i].questions, ...questions] }), setPicking(false))}
+        />
+      )}
       {pasting && <Paste t={t} onClose={() => setPasting(false)} onUse={(r) => replaceAll(r) && setPasting(false)} />}
     </>
   )
@@ -138,35 +151,37 @@ function Multiplier({ value, onChange }: { value: number; onChange: (n: number) 
   )
 }
 
-function QuestionForm(p: {
-  q: Question
-  n: number
-  t: Texts
-  onChange: (q: Question) => void
-  onClose: () => void
-  onDelete: () => void
-  onUp?: () => void
-  onDown?: () => void
-}) {
-  const { q, t, onChange } = p
+/** What a question is made of. Used in the editor and for suggestions. */
+export function QuestionFields({ q, label, autoFocus, t, onChange }: { q: Question; label: string; autoFocus?: boolean; t: Texts; onChange: (q: Question) => void }) {
   const [forbidden, setForbidden] = useState((q.forbidden ?? []).join(", "))
-  const options = q.options
+  const { options, forbidden: _, ...base } = q
   const pick = (label: string, on: boolean, next: Question) => (
-    <button type="button" aria-pressed={on} className={on ? "on" : ""} onClick={() => !on && onChange(next)}>{label}</button>
+    <button
+      type="button"
+      aria-pressed={on}
+      className={on ? "on" : ""}
+      onClick={() => {
+        if (on) return
+        if (next.options && !options) setForbidden("") // multiple choice has no forbidden answers
+        onChange(next)
+      }}
+    >
+      {label}
+    </button>
   )
   return (
-    <div className="qform">
+    <>
       <label>
-        {t.questionLabel(p.n)}
-        <textarea rows={2} maxLength={200} value={q.text} autoFocus={!q.text} onChange={(e) => onChange({ ...q, text: e.target.value })} />
+        {label}
+        <textarea rows={2} maxLength={200} value={q.text} autoFocus={autoFocus} onChange={(e) => onChange({ ...q, text: e.target.value })} />
       </label>
       <div className="seg">
         {pick("Sheep", q.kind === "sheep", { ...q, kind: "sheep" })}
         {pick(t.reverse, q.kind === "reverse", { ...q, kind: "reverse" })}
       </div>
       <div className="seg">
-        {pick(t.openAnswer, !options, { id: q.id, kind: q.kind, text: q.text })}
-        {pick(t.multipleChoice, Boolean(options), { id: q.id, kind: q.kind, text: q.text, options: [{ id: "a", text: "" }, { id: "b", text: "" }] })}
+        {pick(t.openAnswer, !options, base)}
+        {pick(t.multipleChoice, Boolean(options), { ...base, options: [{ id: "a", text: "" }, { id: "b", text: "" }] })}
       </div>
       {options ? (
         <div className="stack">
@@ -193,6 +208,24 @@ function QuestionForm(p: {
           />
         </label>
       )}
+    </>
+  )
+}
+
+function QuestionForm(p: {
+  q: Question
+  n: number
+  t: Texts
+  onChange: (q: Question) => void
+  onClose: () => void
+  onDelete: () => void
+  onUp?: () => void
+  onDown?: () => void
+}) {
+  const { t } = p
+  return (
+    <div className="qform">
+      <QuestionFields q={p.q} autoFocus={!p.q.text} label={t.questionLabel(p.n)} t={t} onChange={p.onChange} />
       <div className="row tools">
         <button className="quiet" disabled={!p.onUp} onClick={p.onUp}>{t.up}</button>
         <button className="quiet" disabled={!p.onDown} onClick={p.onDown}>{t.down}</button>

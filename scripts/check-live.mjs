@@ -16,7 +16,7 @@ const r = await fetch(`${url}/functions/v1/game`, {
 })
 assert.equal(r.status, 200, `the server answered ${r.status}`)
 assert.deepEqual(await r.json(), { games: [] })
-for (const table of ["rooms", "players", "answers", "reports", "votes"]) {
+for (const table of ["rooms", "players", "answers", "reports", "votes", "suggestions"]) {
   assert.ok((await sb.from(table).select("*").limit(1)).error, `${table} can be read directly`)
 }
 console.log("OK  sign-in, server and database work, and direct access is refused")

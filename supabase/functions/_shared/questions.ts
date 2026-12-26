@@ -14,6 +14,8 @@ export const template = (): Round[] =>
 const list = (x: unknown): any[] => (Array.isArray(x) ? x : [])
 const str = (x: unknown, max: number) => (typeof x === "string" ? x : "").slice(0, max)
 
+export const isUuid = (x: unknown): x is string => typeof x === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x)
+
 /** Keeps only the known fields, at sane sizes. Unfinished questions are fine at this point. */
 export function sanitize(raw: unknown): Round[] {
   const seen = new Set<string>()
@@ -32,6 +34,7 @@ export function sanitize(raw: unknown): Round[] {
       ...(Array.isArray(q?.options)
         ? { options: q.options.slice(0, 10).map((o: any, i: number) => ({ id: "abcdefghij"[i], text: str(o?.text, SHORT) })) }
         : { forbidden: list(q?.forbidden).slice(0, 20).map((f) => str(f, SHORT)).filter((f) => clean(f)) }),
+      ...(isUuid(q?.from) ? { from: q.from } : {}),
     }))
     left -= questions.length
     const m = Math.round(Number(r?.multiplier))

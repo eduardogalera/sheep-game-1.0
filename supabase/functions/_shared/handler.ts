@@ -4,7 +4,7 @@ import {
   clean, findQuestion, groupKey, MAX_ANSWER, MAX_NAME, MAX_PLAYERS, normalize, POWER_UPS, powerAllowed, ranking, scoreQuestion,
   type Answer, type JudgeAction, type Question, type Round, type Verdict,
 } from "./engine.ts"
-import { problems, sanitize, template } from "./questions.ts"
+import { isUuid, problems, sanitize, template } from "./questions.ts"
 import { gmJudge, gmStep, reopen, settleVote, startChallenge, startResults, type GmStep, type ResultsState, type Stage, type Vote } from "./results.ts"
 import { sampleRounds } from "./sample.ts"
 
@@ -103,11 +103,23 @@ export interface PastGame {
   summary: { name: string; total: number; place: number }[] | null
 }
 
+export interface Suggestion {
+  id: string
+  /** Empty when the person left no name. */
+  author: string
+  question: Question
+  /** Already part of a game that was opened. */
+  used: boolean
+}
+
 export interface Result {
   body: unknown
   /** Room whose other phones should refresh. */
   changed?: string
 }
+
+/** Per person per day, so nobody can flood the list. */
+const MAX_SUGGESTIONS = 50
 
 // No vowels, so codes never spell a word, and no letters that look alike.
 const LETTERS = "BCDFGHJKMNPQRSTVWXZ"
@@ -342,6 +354,26 @@ export async function handle(db: Db, user: string, body: any): Promise<Result> {
 
   if (body.action === "games") return { body: { games: await rpc<PastGame[]>(db, "list_games", { p_user: user }) } }
 
+  const mySuggestions = async (): Promise<Result> => ({
+    body: { suggestions: await rpc<Suggestion[]>(db, "list_suggestions", { p_user: user, p_mine: true }) },
+  })
+  if (body.action === "mySuggestions") return mySuggestions()
+  if (body.action === "suggest") {
+    if (!isUuid(body.id)) throw new GameError("bad_request")
+    const rounds = sanitize([{ multiplier: 1, questions: [body.question] }])
+    if (problems(rounds).length) throw new GameError("suggestion_unfinished")
+    const { from: _, ...question } = rounds[0].questions[0]
+    const author = clean(String(body.author ?? ""))
+    if ([...author].length > MAX_NAME) throw new GameError("name_too_long")
+    await rpc(db, "add_suggestion", { p_id: body.id, p_user: user, p_author: author, p_question: question, p_max: MAX_SUGGESTIONS })
+    return mySuggestions()
+  }
+  if (body.action === "unsuggest") {
+    if (!isUuid(body.id)) throw new GameError("bad_request")
+    await rpc(db, "delete_suggestion", { p_id: body.id, p_user: user })
+    return mySuggestions()
+  }
+
   const code = String(body.code ?? "").toUpperCase()
   if (!/^[A-Z]{5}$/.test(code)) throw new GameError("room_not_found")
 
@@ -360,6 +392,10 @@ export async function handle(db: Db, user: string, body: any): Promise<Result> {
       const { name, key } = readName(body.name)
       await rpc(db, "join_room", { p_code: code, p_user: user, p_name: name, p_name_key: key, p_max: MAX_PLAYERS })
       return { body: { view: await view(db, code, user) }, changed: code }
+    }
+    case "suggestions": {
+      mustBeGm(await snapshot(db, code, user))
+      return { body: { suggestions: await rpc<Suggestion[]>(db, "list_suggestions", { p_user: user, p_mine: false }) } }
     }
     case "edit": {
       const version = await rpc<number>(db, "edit_questions", { p_code: code, p_user: user, p_version: body.version, p_rounds: sanitize(body.rounds) })

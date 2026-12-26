@@ -90,7 +90,15 @@ assert.equal(total["Player 0"] - total["Player 5"], 6)
 assert.equal(total["Player 5"], 1 * 3 + 1 * 4)
 step("game finished with the right totals")
 
-for (const table of ["rooms", "players", "answers", "reports", "votes"]) {
+const idea = { id: crypto.randomUUID(), author: "Player 0", question: { kind: "sheep", text: "Smoke test suggestion?" } }
+await Promise.all([1, 2].map(() => others[0].call({ action: "suggest", ...idea }))) // double tap
+assert.equal((await others[0].call({ action: "mySuggestions" })).suggestions.length, 1)
+await assert.rejects(others[1].call({ action: "suggestions", code }), /not_game_master/)
+assert.ok((await gm.call({ action: "suggestions", code })).suggestions.some((s) => s.id === idea.id))
+assert.equal((await others[0].call({ action: "unsuggest", id: idea.id })).suggestions.length, 0)
+step("suggestions arrive once, only for the game master")
+
+for (const table of ["rooms", "players", "answers", "reports", "votes", "suggestions"]) {
   const { data, error } = await gm.sb.from(table).select("*").limit(1)
   assert.ok(error && !data, `${table} can be read directly`)
 }

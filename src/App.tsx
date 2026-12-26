@@ -12,22 +12,26 @@ import { Report } from "./Report"
 import { RoomStore, safeStorage } from "./roomStore"
 import { Final, Results } from "./Results"
 import { Bolt, Sheep } from "./Sheep"
+import { Suggest } from "./Suggest"
 import { Players, Share, submitting, useAction } from "./ui"
 
 const readCode = () => /^#\/([a-z]{5})(?:\/|$)/i.exec(location.hash)?.[1].toUpperCase() ?? null
 /** A link from the game master that moves a player to this phone. */
 const readToken = () => /^#\/[a-z]{5}\/([0-9a-f]{32})$/i.exec(location.hash)?.[1] ?? null
+const SUGGEST = "suggest"
+const isSuggest = () => location.hash === `#/${SUGGEST}`
 const go = (code: string | null) => (location.hash = code ? `/${code}` : "/")
 const isTest = Boolean(import.meta.env.VITE_TEST_COPY)
 
 export function App() {
   const [lang, setLang] = useState<Lang>(initialLang)
   const [code, setCode] = useState(readCode)
+  const [suggesting, setSuggesting] = useState(isSuggest)
   const [where, setWhere] = useState("home")
   const [night, setNight] = useState(false)
   const t = texts[lang]
   useEffect(() => {
-    const on = () => setCode(readCode())
+    const on = () => (setCode(readCode()), setSuggesting(isSuggest()), scrollTo(0, 0))
     addEventListener("hashchange", on)
     return () => removeEventListener("hashchange", on)
   }, [])
@@ -48,10 +52,10 @@ export function App() {
         </button>
       </header>
       <main>
-        {code ? <Room key={code} code={code} t={t} lang={lang} onWhere={setWhere} onNight={setNight} /> : <Home t={t} lang={lang} />}
+        {code ? <Room key={code} code={code} t={t} lang={lang} onWhere={setWhere} onNight={setNight} /> : suggesting ? <Suggest t={t} onBack={() => go(null)} /> : <Home t={t} lang={lang} />}
       </main>
       <footer>
-        <Report t={t} code={code} where={code ? where : "home"} />
+        <Report t={t} code={code} where={code ? where : suggesting ? SUGGEST : "home"} />
       </footer>
     </div>
   )
@@ -119,6 +123,11 @@ function Home({ t, lang }: { t: Texts; lang: Lang }) {
           {last && <button className="secondary" onClick={() => go(last)}>{t.continueGame(last)}</button>}
           <button className="secondary" onClick={() => setCreating(true)}>{t.createTitle}</button>
           {last && <button className="secondary" onClick={() => setPast(true)}>{t.pastGames}</button>}
+          <section className="card">
+            <h2>{t.suggestTitle}</h2>
+            <p>{t.suggestTeaser}</p>
+            <button className="secondary" onClick={() => go(SUGGEST)}>{t.suggestOpen}</button>
+          </section>
         </>
       )}
     </>
@@ -282,7 +291,7 @@ function Lobby({ store, t, lang }: { store: RoomStore; t: Texts; lang: Lang }) {
     return () => e.close()
   }, [Boolean(draft)])
   useSyncExternalStore(editor?.subscribe ?? noSubscription, () => editor?.getVersion() ?? 0)
-  if (editing && editor) return <Editor editor={editor} t={t} lang={lang} onDone={() => (setEditing(false), scrollTo(0, 0))} />
+  if (editing && editor) return <Editor editor={editor} t={t} lang={lang} loadSuggestions={async () => (await store.request({ action: "suggestions" })).suggestions} onDone={() => (setEditing(false), scrollTo(0, 0))} />
   const count = editor?.rounds.reduce((n, r) => n + r.questions.length, 0) ?? 0
   const unfinished = editor ? problems(editor.rounds).map((p) => p.question) : []
   return (
