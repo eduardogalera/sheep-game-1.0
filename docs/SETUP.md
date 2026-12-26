@@ -1,0 +1,28 @@
+# Setup
+
+Never put a password or token in this repository, an issue or a chat. The
+repository is public. Keys go only in GitHub's secret settings.
+
+## 1. Supabase
+1. Create a free account at https://supabase.com.
+2. Create two projects, `sheep` (real games) and `sheep-test` (rehearsals), in
+   the region closest to the players. Save each database password in a password
+   manager.
+3. In both projects, open **Authentication > Sign In / Providers** and turn on
+   **Allow anonymous sign-ins**. Players then join without an account.
+4. Note each project's ID, under **Project Settings > General**. It isn't secret.
+5. Under **Account > Access Tokens**, create a token for GitHub to publish with.
+   It can manage the whole Supabase account, so treat it like a password.
+
+## 2. GitHub secrets
+In this repository, open **Settings > Secrets and variables > Actions > New
+repository secret** and add:
+
+| Name | Value |
+|---|---|
+| `SUPABASE_ACCESS_TOKEN` | the access token |
+| `SUPABASE_DB_PASSWORD` | database password of `sheep` |
+| `SUPABASE_TEST_DB_PASSWORD` | database password of `sheep-test` |
+
+## 3. Website
+In **Settings > Pages**, set **Source** to **GitHub Actions**.
