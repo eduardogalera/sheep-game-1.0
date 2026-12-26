@@ -1,0 +1,6 @@
+project_id = "sheep"
+
+[functions.game]
+# The function checks each player's sign-in itself, which also works with
+# Supabase's newer signing keys.
+verify_jwt = false

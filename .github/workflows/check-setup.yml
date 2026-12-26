@@ -1,6 +1,10 @@
-# Run by hand from the Actions tab. Changes nothing.
+# Changes nothing. It also runs every three days, because free Supabase projects pause
+# after about a week without use. GitHub emails the owner if it finds a problem.
 name: Check setup
-on: workflow_dispatch
+on:
+  schedule:
+    - cron: "23 11 */3 * *"
+  workflow_dispatch:
 permissions:
   contents: read
   pages: read

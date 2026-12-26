@@ -1,7 +1,5 @@
 # Sheep: working agreements
 
-- **Don't build the game until the owner explicitly says to start.** Remove this
-  line once they have.
 - `docs/RULES.md` is the source of truth for scoring. Don't change a rule without
   the owner's approval. Update the rule, its worked example and its test together.
 - The owner is not a programmer: explain in plain words and give click-by-click
@@ -18,6 +16,16 @@
 - Always calculate scores from the original answers plus the judging decisions,
   so undo and corrections are safe.
 - Publish website and server together, to `sheep-test` first and then `sheep`.
+
+## Where things are
+- `supabase/functions/_shared/engine.ts`: scoring rules, pure code.
+- `supabase/functions/_shared/handler.ts`: what the server does with each request.
+- `supabase/migrations/`: tables and the functions that lock rows. Never edit a
+  published migration; add a new one.
+- `src/roomStore.ts`: keeps answers on the phone until the server has them.
+- `npm run dev` runs everything on one computer, with a real Postgres and no accounts.
+- `npm test` runs all tests. Pushing to `main` publishes to the test copy and plays
+  a game there with 20 simulated phones (`scripts/smoke.mjs`).
 
 ## Fixing a mistake
 1. Reproduce it with a failing test.

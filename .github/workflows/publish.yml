@@ -1,0 +1,57 @@
+# Every change: run the tests, publish to the test copy, then play a full game there.
+name: Publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+  test-copy:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - run: npm ci
+      - name: Publish the database and server
+        run: bash scripts/deploy-server.sh uvuftrhqtrngbolhgeon
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_TEST_DB_PASSWORD }}
+      - name: Play a game with 20 simulated phones
+        run: node --env-file=.env.production.local scripts/smoke.mjs
+      - name: Build the website
+        run: |
+          VITE_TEST_COPY=1 npx vite build --outDir site/test
+          cp scripts/coming-soon.html site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+  website:
+    needs: test-copy
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}test/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
