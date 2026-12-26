@@ -1,0 +1,19 @@
+# Checks that the saved password opens both published dashboards. It changes nothing.
+name: Check dashboard
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --ignore-scripts --prefix "$RUNNER_TEMP/pw" playwright-core@1
+      - run: |
+          cp scripts/check-dashboard.mjs "$RUNNER_TEMP/pw/"
+          node "$RUNNER_TEMP/pw/check-dashboard.mjs"
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
