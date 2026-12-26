@@ -47,3 +47,15 @@ it("puts older activity in its own week and forgets who left", async () => {
 it("survives an unknown time zone", async () => {
   expect((await stats("Mars/Base'; drop table rooms")).weeks).toHaveLength(12)
 })
+
+it("ignores invisible differences between the saved and the typed password", async () => {
+  const opens = (saved: string, typed: string) =>
+    handle(db, randomUUID(), { action: "stats", password: typed }, { dashboardPassword: saved }).then(() => true, (e) => e.message)
+  expect(await opens("uma senha boa\n", "uma senha boa")).toBe(true)
+  expect(await opens(" uma senha boa\r\n", "uma senha boa")).toBe(true)
+  expect(await opens("uma senha boa", "uma senha boa ")).toBe(true)
+  expect(await opens("água é boa".normalize("NFD"), "água é boa".normalize("NFC"))).toBe(true)
+  expect(await opens("uma senha boa", "Uma senha boa")).toBe("wrong_password")
+  expect(await opens("uma senha boa", "umasenhaboa")).toBe("wrong_password")
+  expect(await opens(" \n", "")).toBe("dashboard_off")
+})

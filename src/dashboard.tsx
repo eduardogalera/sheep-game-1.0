@@ -13,6 +13,7 @@ import "./dashboard.css"
 const pt = {
   title: "Painel do Sheep",
   password: "Senha do painel",
+  show: "Mostrar a senha",
   enter: "Entrar",
   leave: "Sair",
   online: "Online agora",
@@ -49,6 +50,7 @@ const pt = {
 const en: typeof pt = {
   title: "Sheep dashboard",
   password: "Dashboard password",
+  show: "Show the password",
   enter: "Open",
   leave: "Sign out",
   online: "Online now",
@@ -90,6 +92,7 @@ function Dashboard() {
   const locale = lang === "pt" ? "pt-BR" : "en-GB"
   const [password, setPassword] = useState(() => safeStorage.getItem(KEY) ?? "")
   const [typed, setTyped] = useState("")
+  const [show, setShow] = useState(false)
   const [stats, setStats] = useState<Stats | null>(null)
   const [at, setAt] = useState<Date | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -112,6 +115,7 @@ function Dashboard() {
         setStats(r.stats)
         setAt(new Date())
         setError(null)
+        setTyped("")
         safeStorage.setItem(KEY, password)
       } catch (e) {
         if (gone) return
@@ -150,10 +154,14 @@ function Dashboard() {
       <main>
         <h2>{t.title}</h2>
         {!stats ? (
-          <form className="card login" onSubmit={(e) => (e.preventDefault(), setError(null), setPassword(typed), setTyped(""))}>
+          <form className="card login" onSubmit={(e) => (e.preventDefault(), setError(null), setPassword(typed))}>
             <label>
               {t.password}
-              <input type="password" autoComplete="current-password" value={typed} onChange={(e) => setTyped(e.target.value)} />
+              <input type={show ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
+            </label>
+            <label className="show">
+              <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
+              {t.show}
             </label>
             {error && <p className="error" role="alert">{t.errors[error] ?? t.errors.other}</p>}
             <button className="primary" disabled={busy || !typed}>{t.enter}</button>

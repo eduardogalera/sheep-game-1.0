@@ -340,9 +340,12 @@ function readName(raw: unknown): { name: string; key: string } {
   return { name, key: normalize(name) }
 }
 
+/** Pasting or phone keyboards can add spaces, line breaks or another form of the same accent. Nobody can see those. */
+const tidyPassword = (x: unknown) => (typeof x === "string" ? x.normalize("NFC").trim() : "")
+
 async function samePassword(given: unknown, real: string) {
   const hash = async (x: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(x)))
-  const [a, b] = await Promise.all([hash(String(given ?? "")), hash(real)])
+  const [a, b] = await Promise.all([hash(tidyPassword(given)), hash(tidyPassword(real))])
   return a.reduce((diff, x, i) => diff | (x ^ b[i]), 0) === 0
 }
 
@@ -350,8 +353,8 @@ export async function handle(db: Db, user: string, body: any, config: Config = {
   if (typeof body !== "object" || body === null) throw new GameError("bad_request")
 
   if (body.action === "stats") {
-    if (!config.dashboardPassword) throw new GameError("dashboard_off")
-    if (!(await samePassword(body.password, config.dashboardPassword))) {
+    if (!tidyPassword(config.dashboardPassword)) throw new GameError("dashboard_off")
+    if (!(await samePassword(body.password, config.dashboardPassword!))) {
       await new Promise((r) => setTimeout(r, 1000)) // slows down guessing
       throw new GameError("wrong_password")
     }

@@ -100,9 +100,12 @@ step("suggestions arrive once, only for the game master")
 
 await assert.rejects(gm.call({ action: "stats", password: "guess" }), /wrong_password|dashboard_off/)
 if (process.env.DASHBOARD_PASSWORD?.length >= 12) {
-  const { stats } = await gm.call({ action: "stats", password: process.env.DASHBOARD_PASSWORD, tz: "America/Sao_Paulo" })
+  const { stats } = await gm.call({ action: "stats", password: process.env.DASHBOARD_PASSWORD.normalize("NFC").trim(), tz: "America/Sao_Paulo" })
   assert.ok(stats.online >= 20 && stats.people >= 20 && stats.weeks.length === 12)
+  // Typed the way a person would: without the spaces or line breaks that pasting can add.
   step("dashboard opens with the password and counts everyone")
+  const saved = process.env.DASHBOARD_PASSWORD
+  step(`the saved password ${saved === saved.normalize("NFC").trim() ? "has no" : "HAS"} invisible extra characters`)
 } else step("dashboard is closed (no password set yet)")
 
 for (const table of ["rooms", "players", "answers", "reports", "votes", "suggestions"]) {

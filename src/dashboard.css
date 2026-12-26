@@ -4,6 +4,8 @@
 .dashboard h2 { font-size: 2rem; }
 .dashboard h3 { margin: 0; font-size: 1.25rem; }
 .login { max-width: 26rem; }
+.login .show { display: flex; flex-direction: row; align-items: center; gap: 0.6rem; font-weight: 500; }
+.login .show input { width: 1.4rem; height: 1.4rem; min-height: 0; margin: 0; padding: 0; flex: none; }
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.7rem; }
 @media (min-width: 40rem) { .tiles { grid-template-columns: repeat(3, 1fr); } }
 .tile { background: var(--card); border: 3px solid var(--line); border-radius: 18px; padding: 0.8rem 0.9rem; display: flex; flex-direction: column; }
