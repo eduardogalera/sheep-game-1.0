@@ -38,7 +38,9 @@ async function game(answers: string[][], submit = answers.map(() => true)) {
     const v = await state()
     return Object.fromEntries((v.results?.scores ?? v.final!.scores).map((s) => [v.players.find((p) => p.id === s.id)!.name, s.total]))
   }
-  return { users, code, state, at, step, totals, call: (i: number, action: string, more: object = {}) => call(users[i], { action, code, ...more }) }
+  /** Looked up by name: people who join in the same millisecond can be listed in any order. */
+  const id = async (i: number) => (await state()).players.find((p) => p.name === `P${i}`)!.id
+  return { users, code, state, at, step, totals, id, call: (i: number, action: string, more: object = {}) => call(users[i], { action, code, ...more }) }
 }
 
 const FIVE = [
@@ -137,7 +139,7 @@ describe("judging", () => {
     await g.call(0, "start")
     for (const a of ["step", "judge", "closeVote"]) await expect(g.at(1, a, { step: "score" })).rejects.toThrow("not_game_master")
     await expect(g.call(1, "reopen", { question: "c" })).rejects.toThrow("not_game_master")
-    await expect(g.call(1, "manage", { what: "remove", player: (await g.state(1)).players[2].id })).rejects.toThrow("not_game_master")
+    await expect(g.call(1, "manage", { what: "remove", player: await g.id(2) })).rejects.toThrow("not_game_master")
   })
   it("someone who never submitted keeps what they saved, and the rest is blank", async () => {
     const g = await game([["a", "x", "y"], ["a"]], [true, false])
@@ -198,7 +200,7 @@ describe("challenges", () => {
     const g = await shown(FIVE.slice(0, 4))
     await g.at(2, "challenge", merge)
     await vote(g, 1, true)
-    await g.call(0, "manage", { what: "remove", player: (await g.state()).players[3].id })
+    await g.call(0, "manage", { what: "remove", player: await g.id(3) })
     expect((await g.state()).results!.last!.passed).toBe(true)
   })
 })
@@ -208,7 +210,7 @@ describe("game master controls", () => {
     const g = await game(FIVE)
     await g.call(0, "start")
     await g.step("score")
-    const id = (await g.state()).players[2].id
+    const id = await g.id(2)
     await g.call(0, "manage", { what: "remove", player: id })
     expect(await g.totals()).toEqual({ P0: 2, P1: 2, P3: 2, P4: 2 })
     await expect(g.state(2)).rejects.toThrow("removed")
@@ -218,11 +220,11 @@ describe("game master controls", () => {
   })
   it("the game master can't remove themselves", async () => {
     const g = await game([["a"], ["a"]])
-    await expect(g.call(0, "manage", { what: "remove", player: (await g.state()).players[0].id })).rejects.toThrow("bad_request")
+    await expect(g.call(0, "manage", { what: "remove", player: await g.id(0) })).rejects.toThrow("bad_request")
   })
   it("someone can go on from another phone with a link that works once", async () => {
     const g = await game([["a"], ["b", "saved"]], [true, false])
-    const id = (await g.state()).players[1].id
+    const id = await g.id(1)
     const { token } = await g.call(0, "link", { player: id })
     const phone = randomUUID()
     const { view } = await call(phone, { action: "claim", code: g.code, token })
@@ -234,7 +236,7 @@ describe("game master controls", () => {
   })
   it("someone who submitted too soon can edit again", async () => {
     const g = await game([["a"], ["b"]])
-    await g.call(0, "manage", { what: "unsubmit", player: (await g.state()).players[1].id })
+    await g.call(0, "manage", { what: "unsubmit", player: await g.id(1) })
     await g.call(1, "save", { question: "c", value: "a", power: false, rev: 2 })
     expect((await g.state(1)).answers.c.value).toBe("a")
   })
