@@ -8,7 +8,7 @@ api() { curl -fsS --retry 3 --max-time 30 -H "Authorization: Bearer $SUPABASE_AC
 
 supabase link --project-ref "$ref"
 supabase db push --remote --yes
-supabase functions deploy game --project-ref "$ref" --use-api
+supabase functions deploy game --remote="$ref" --use-api --yes
 
 # The default is 30 new players an hour per internet connection. A party on one wifi can pass that.
 api -X PATCH "https://api.supabase.com/v1/projects/$ref/config/auth" \

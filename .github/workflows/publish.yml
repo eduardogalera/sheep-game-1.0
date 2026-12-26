@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with: { version: 3.8.0 }
       - run: npm ci
       - name: Publish the database and server
         run: bash scripts/deploy-server.sh uvuftrhqtrngbolhgeon
