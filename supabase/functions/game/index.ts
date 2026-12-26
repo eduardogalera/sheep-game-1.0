@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     const user = data?.claims
     if (error || !user?.sub || user.role !== "authenticated") return json({ error: "auth_failed" }, 401)
 
-    const { body, changed } = await handle(db, user.sub, await req.json())
+    const { body, changed } = await handle(db, user.sub, await req.json(), { dashboardPassword: Deno.env.get("DASHBOARD_PASSWORD") })
     if (changed) (globalThis as any).EdgeRuntime.waitUntil(nudge(changed))
     return json(body)
   } catch (e) {

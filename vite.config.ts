@@ -15,7 +15,7 @@ function localServer(): Plugin {
         for await (const chunk of req) raw += chunk
         res.setHeader("Content-Type", "application/json")
         try {
-          res.end(JSON.stringify((await handle(db, String(req.headers["x-user"]), JSON.parse(raw))).body))
+          res.end(JSON.stringify((await handle(db, String(req.headers["x-user"]), JSON.parse(raw), { dashboardPassword: "local-password" })).body))
         } catch (e) {
           const known = e instanceof GameError
           if (!known) console.error(e)
@@ -30,5 +30,6 @@ function localServer(): Plugin {
 export default defineConfig(({ mode }) => ({
   base: "./",
   plugins: [react(), ...(mode === "offline" ? [localServer()] : [])],
+  build: { rollupOptions: { input: ["index.html", "dashboard/index.html"] } },
   test: { include: ["tests/**/*.test.ts"] },
 }))

@@ -10,18 +10,21 @@ export interface Store {
   setItem(k: string, v: string): void
 }
 
+// The test copy and the real game share one web address, so their storage is kept apart.
+const PREFIX = import.meta.env?.VITE_TEST_COPY ? "test:" : ""
+
 /** Storage can be blocked or full. The game then still works, just without drafts on the phone. */
 export const safeStorage: Store = {
   getItem: (k) => {
     try {
-      return localStorage.getItem(k)
+      return localStorage.getItem(PREFIX + k)
     } catch {
       return null
     }
   },
   setItem: (k, v) => {
     try {
-      localStorage.setItem(k, v)
+      localStorage.setItem(PREFIX + k, v)
     } catch {}
   },
 }

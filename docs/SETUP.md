@@ -25,6 +25,9 @@ repository secret** and add:
 | `SUPABASE_ACCESS_TOKEN` | the access token |
 | `SUPABASE_DB_PASSWORD` | database password of `sheep` |
 | `SUPABASE_TEST_DB_PASSWORD` | database password of `sheep-test` |
+| `DASHBOARD_PASSWORD` | a password of your choice for the dashboard, at least 12 characters |
+
+A new or changed dashboard password starts working at the next publish.
 
 ## 3. Website
 In **Settings > Pages**, set **Source** to **GitHub Actions**.

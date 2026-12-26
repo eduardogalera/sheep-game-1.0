@@ -26,12 +26,14 @@
   published migration; add a new one.
 - `src/roomStore.ts`: keeps answers on the phone until the server has them.
   `src/editorStore.ts` does the same for the question list.
+- `src/dashboard.tsx`: the owner's dashboard, a separate page with totals only. Never add
+  names, questions or answers to it.
 - `npm run dev` runs everything on one computer, with a real Postgres and no accounts.
 - `npm test` runs all tests. Pushing to `main` publishes to the test copy and plays
   a game there with 20 simulated phones (`scripts/smoke.mjs`).
 
 ## Releasing to the real game
-Only when the owner asks, and never while people are playing. `main` goes to the test
+Only when the owner asks, and never while people are playing (the dashboard shows who is online). `main` goes to the test
 copy; the real game is built from the `live` branch.
 1. `git push origin main:live`
 2. `gh workflow run publish.yml --ref main -f release=true`

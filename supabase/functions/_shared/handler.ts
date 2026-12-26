@@ -112,6 +112,24 @@ export interface Suggestion {
   used: boolean
 }
 
+export interface Stats {
+  online: number
+  people: number
+  people7: number
+  people30: number
+  games: number
+  finished: number
+  suggestions: number
+  /** The last 12 weeks, oldest first. Each starts on a Monday, as YYYY-MM-DD. */
+  weeks: { start: string; people: number }[]
+  recent: { at: string; phase: RoomView["phase"]; players: number }[]
+}
+
+export interface Config {
+  /** Set by the owner as a secret. Without it the dashboard stays off. */
+  dashboardPassword?: string
+}
+
 export interface Result {
   body: unknown
   /** Room whose other phones should refresh. */
@@ -322,8 +340,23 @@ function readName(raw: unknown): { name: string; key: string } {
   return { name, key: normalize(name) }
 }
 
-export async function handle(db: Db, user: string, body: any): Promise<Result> {
+async function samePassword(given: unknown, real: string) {
+  const hash = async (x: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(x)))
+  const [a, b] = await Promise.all([hash(String(given ?? "")), hash(real)])
+  return a.reduce((diff, x, i) => diff | (x ^ b[i]), 0) === 0
+}
+
+export async function handle(db: Db, user: string, body: any, config: Config = {}): Promise<Result> {
   if (typeof body !== "object" || body === null) throw new GameError("bad_request")
+
+  if (body.action === "stats") {
+    if (!config.dashboardPassword) throw new GameError("dashboard_off")
+    if (!(await samePassword(body.password, config.dashboardPassword))) {
+      await new Promise((r) => setTimeout(r, 1000)) // slows down guessing
+      throw new GameError("wrong_password")
+    }
+    return { body: { stats: await rpc<Stats>(db, "dashboard_stats", { p_tz: String(body.tz ?? "UTC") }) } }
+  }
 
   if (body.action === "report") {
     const message = clean(String(body.message ?? "")).slice(0, 1000)
@@ -386,8 +419,13 @@ export async function handle(db: Db, user: string, body: any): Promise<Result> {
   const upToDate = (s: Snapshot) => s.phase === "results" && s.results!.current === body.question && s.results!.questions[s.results!.current].stage === body.stage
 
   switch (body.action) {
-    case "state":
-      return { body: { view: await view(db, code, user) } }
+    case "state": {
+      // Only for the dashboard's "online now", so it must never get in the way of a game.
+      const seen = rpc(db, "touch_player", { p_code: code, p_user: user }).catch((e) => console.error(e))
+      const v = await view(db, code, user)
+      await seen
+      return { body: { view: v } }
+    }
     case "join": {
       const { name, key } = readName(body.name)
       await rpc(db, "join_room", { p_code: code, p_user: user, p_name: name, p_name_key: key, p_max: MAX_PLAYERS })

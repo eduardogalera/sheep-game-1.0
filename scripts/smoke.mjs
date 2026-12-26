@@ -98,6 +98,13 @@ assert.ok((await gm.call({ action: "suggestions", code })).suggestions.some((s) 
 assert.equal((await others[0].call({ action: "unsuggest", id: idea.id })).suggestions.length, 0)
 step("suggestions arrive once, only for the game master")
 
+await assert.rejects(gm.call({ action: "stats", password: "guess" }), /wrong_password|dashboard_off/)
+if (process.env.DASHBOARD_PASSWORD?.length >= 12) {
+  const { stats } = await gm.call({ action: "stats", password: process.env.DASHBOARD_PASSWORD, tz: "America/Sao_Paulo" })
+  assert.ok(stats.online >= 20 && stats.people >= 20 && stats.weeks.length === 12)
+  step("dashboard opens with the password and counts everyone")
+} else step("dashboard is closed (no password set yet)")
+
 for (const table of ["rooms", "players", "answers", "reports", "votes", "suggestions"]) {
   const { data, error } = await gm.sb.from(table).select("*").limit(1)
   assert.ok(error && !data, `${table} can be read directly`)
