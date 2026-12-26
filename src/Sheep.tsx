@@ -4,14 +4,14 @@ const PUFFS: [number, number, number][] = [
   [60, 100, 17], [136, 102, 17], [98, 76, 25], [78, 106, 17], [118, 106, 17], [72, 82, 21], [122, 82, 21], [98, 108, 17],
 ]
 
-export function Sheep({ progress = 1, black = false, size = 150 }: { progress?: number; black?: boolean; size?: number }) {
+export function Sheep({ progress = 1, black = false, crown = false, size = 150 }: { progress?: number; black?: boolean; crown?: boolean; size?: number }) {
   const shown = Math.round(progress * PUFFS.length)
   const wool = black ? "#565d8f" : "#ffffff"
   const line = black ? "#e8ebff" : "#1d2540"
   const face = black ? "#14173a" : "#1d2540"
   const skin = black ? "#7d83b5" : "#f6c9bd"
   return (
-    <svg className="sheep" viewBox="0 18 190 132" width={size} height={size * (132 / 190)} aria-hidden="true">
+    <svg className="sheep" viewBox={crown ? "0 10 190 140" : "0 18 190 132"} width={size} height={size * ((crown ? 140 : 132) / 190)} aria-hidden="true">
       <g stroke={line} strokeWidth="8" strokeLinecap="round">
         <path d="M72 112v30M88 116v28M112 116v28M128 112v30" />
       </g>
@@ -31,6 +31,7 @@ export function Sheep({ progress = 1, black = false, size = 150 }: { progress?: 
         <circle cx="148.5" cy="69" r="2.5" fill="#1d2540" />
         <circle cx="163.5" cy="69" r="2.5" fill="#1d2540" />
         {shown > 0 && <path d="M138 55q-1-12 9-11q4-9 13-4q10-1 9 9q5 4 1 8q-16-9-32-2z" fill={wool} stroke={line} strokeWidth="3" strokeLinejoin="round" />}
+        {crown && <path d="M136 46l-4-24 13 9 9-14 8 14 13-8-4 23q-17-7-35 0z" fill="#ffd02e" stroke={line} strokeWidth="3" strokeLinejoin="round" />}
       </g>
     </svg>
   )

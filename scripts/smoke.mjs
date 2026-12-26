@@ -30,7 +30,7 @@ const phones = await Promise.all(Array.from({ length: 20 }, phone))
 const [gm, ...others] = phones
 step("20 phones signed in")
 
-const { code } = (await gm.call({ action: "create", name: "GM", lang: "en" })).view
+const { code } = (await gm.call({ action: "create", name: "GM", lang: "en", sample: true })).view
 let nudges = 0
 await new Promise((resolve, reject) => {
   setTimeout(() => reject(new Error("live updates did not connect")), 15_000).unref()
@@ -64,7 +64,33 @@ views.forEach(({ view }, i) => {
 })
 step("everyone has exactly their own answers")
 
-for (const table of ["rooms", "players", "answers", "reports"]) {
+// Results: a challenge with everyone voting at once, then on to the winner.
+await gm.call({ action: "start", code })
+const now = async () => (await gm.call({ action: "state", code })).view
+const at = async (p, body) => {
+  const { results: r } = await now()
+  return (await p.call({ code, question: r.question.id, stage: r.stage, ...body })).view
+}
+const steps = async (...names) => {
+  for (const name of names) await at(gm, { action: "step", step: name })
+}
+await steps("score", "next", "score", "next") // two multiple-choice questions
+assert.equal((await others[0].call({ action: "state", code })).view.results.groups, null, "answers visible during judging")
+await steps("show")
+const { challenge } = (await at(others[0], { action: "challenge", change: { op: "merge", from: "t:q3 from 1", into: "t:q3 from 2" } })).results
+await Promise.all(phones.filter((p) => p !== others[0]).map((p) => p.call({ action: "vote", code, challenge: challenge.id, yes: true })))
+const voted = (await now()).results
+assert.ok(voted.last.passed && voted.groups[0].count === 2, "the vote did not change the groups")
+step("20 people voted at once")
+for (let v = await now(); v.phase !== "finished"; v = await now()) await steps({ judging: "show", shown: "score", final: "next" }[v.results.stage])
+const { scores } = (await now()).final
+// Round 2 is 2x. q3: the merged pair gets 2 × 3 with a Power-Up. Reverse questions: 20 unique answers, 1 point each.
+const total = Object.fromEntries((await now()).players.map((p) => [p.name, scores.find((s) => s.id === p.id).total]))
+assert.equal(total["Player 0"] - total["Player 5"], 6)
+assert.equal(total["Player 5"], 1 * 3 + 1 * 4)
+step("game finished with the right totals")
+
+for (const table of ["rooms", "players", "answers", "reports", "votes"]) {
   const { data, error } = await gm.sb.from(table).select("*").limit(1)
   assert.ok(error && !data, `${table} can be read directly`)
 }

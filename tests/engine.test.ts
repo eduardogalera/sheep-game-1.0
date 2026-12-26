@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { clean, normalize, powerAllowed, ranking, scoreQuestion, uniqueBonus, type Answer, type Question, type Round } from "../supabase/functions/_shared/engine"
+import { clean, judge, normalize, powerAllowed, ranking, scoreQuestion, uniqueBonus, type Answer, type Question, type Round } from "../supabase/functions/_shared/engine"
 
 const sheep: Question = { id: "q", kind: "sheep", text: "?" }
 const reverse: Question = { id: "q", kind: "reverse", text: "?" }
@@ -79,11 +79,37 @@ describe("matching", () => {
     expect(normalize("🍕")).not.toBe(normalize("🍔"))
     expect(clean("👨‍👩‍👧")).toBe("👨‍👩‍👧")
   })
-  it("merging and splitting changes the scores", () => {
+  it("merging and splitting changes the scores, and can be combined", () => {
     const a = answers("McDonalds", "Mc Donalds", "Méqui")
+    const m1 = judge(sheep, a, {}, { op: "merge", from: "t:mc donalds", into: "t:mcdonalds" })!
+    const m2 = judge(sheep, a, m1, { op: "merge", from: "t:mequi", into: "t:mcdonalds" })!
     expect(points(sheep, 1, a)).toEqual([0, 0, 0])
-    expect(points(sheep, 1, a, { moved: { p2: "t:mcdonalds", p3: "t:mcdonalds" } })).toEqual([3, 3, 3])
-    expect(points(sheep, 1, answers("a", "a", "a"), { moved: { p3: "split:1" } })).toEqual([2, 2, 0])
+    expect(points(sheep, 1, a, m1)).toEqual([2, 2, 0])
+    expect(points(sheep, 1, a, m2)).toEqual([3, 3, 3])
+    expect(points(sheep, 1, a, judge(sheep, a, m2, { op: "split", value: "Méqui" })!)).toEqual([2, 2, 0])
+  })
+  it("splits answers that only differ in punctuation", () => {
+    const a = answers("C", "C", "C++")
+    expect(points(sheep, 1, a)).toEqual([3, 3, 3])
+    expect(points(sheep, 1, a, judge(sheep, a, {}, { op: "split", value: "C++" })!)).toEqual([2, 2, 0])
+  })
+  it("a merge into a forbidden group forbids both, and a split keeps a forbidden answer forbidden", () => {
+    const q = { ...sheep, forbidden: ["Florianópolis"] }
+    const a = answers("Floripa", "Floripa", "Florianópolis")
+    const m = judge(q, a, {}, { op: "merge", from: "t:floripa", into: "t:florianopolis" })!
+    expect(points(q, 1, a, m)).toEqual([0, 0, 0])
+    const wrongWay = judge(q, a, {}, { op: "merge", from: "t:florianopolis", into: "t:floripa" })!
+    expect(points(q, 1, a, judge(q, a, wrongWay, { op: "split", value: "Florianópolis" })!)).toEqual([2, 2, 0])
+  })
+  it("refuses changes that make no sense", () => {
+    const a = answers("a", "a", "b")
+    expect(judge(sheep, a, {}, { op: "merge", from: "t:a", into: "t:nope" })).toBeNull()
+    expect(judge(sheep, a, {}, { op: "split", value: "a" })).toBeNull()
+    expect(judge(sheep, a, {}, { op: "verdict", group: "t:a", verdict: "wrong" })).toBeNull()
+    expect(judge({ ...sheep, options: [{ id: "a", text: "A" }, { id: "b", text: "B" }] }, a, {}, { op: "merge", from: "o:a", into: "o:b" })).toBeNull()
+  })
+  it("isn't confused by answers that are also programming words", () => {
+    expect(points(sheep, 1, answers("constructor", "constructor", "__proto__"), { moved: {} })).toEqual([2, 2, 0])
   })
 })
 

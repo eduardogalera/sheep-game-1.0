@@ -33,7 +33,7 @@ export interface Answer {
 
 /** What the game master and the votes decided about one question. */
 export interface Judging {
-  /** Answers moved to another group: player id -> group key. */
+  /** Answers moved to another group: "v:" + the words -> group key. Uses the words, not the player, so judging stays anonymous. */
   moved?: Record<string, string>
   /** Verdicts that replace the automatic one: group key -> verdict. */
   verdicts?: Record<string, Verdict>
@@ -88,6 +88,43 @@ export function autoKey(q: Question, value: string): string {
   return (q.options ? "o:" : "t:") + (q.options ? value : normalize(value))
 }
 
+/** Which group an answer belongs to. */
+export function groupKey(q: Question, value: string, judging: Judging): string {
+  return judging.moved?.["v:" + clean(value)] ?? autoKey(q, value)
+}
+
+/** One change to the judging, made by the game master or by a successful challenge. */
+export type JudgeAction =
+  | { op: "merge"; from: string; into: string }
+  | { op: "split"; value: string }
+  | { op: "verdict"; group: string; verdict: Verdict }
+
+/** Returns the new judging, or null when the change makes no sense for this question. */
+export function judge(q: Question, answers: Answer[], judging: Judging, a: JudgeAction): Judging | null {
+  const { groups } = scoreQuestion(q, 1, answers, judging)
+  const group = (key: unknown) => groups.find((g) => g.key === key)
+  const values = answers.map((x) => clean(x.value)).filter(Boolean)
+  if (a?.op === "merge") {
+    if (q.options || a.from === a.into || !group(a.from) || !group(a.into)) return null
+    const moved = { ...judging.moved }
+    for (const v of values) if (groupKey(q, v, judging) === a.from) moved["v:" + v] = a.into
+    return { ...judging, moved }
+  }
+  if (a?.op === "split") {
+    if (q.options || !values.includes(a.value)) return null
+    const key = groupKey(q, a.value, judging)
+    if (!values.some((v) => v !== a.value && groupKey(q, v, judging) === key)) return null
+    return { ...judging, moved: { ...judging.moved, ["v:" + a.value]: "s:" + a.value } }
+  }
+  if (a?.op === "verdict") {
+    const g = group(a.group)
+    const allowed: Verdict[] = q.kind === "reverse" ? ["ok", "wrong", "forbidden"] : q.options ? [] : ["ok", "forbidden"]
+    if (!g || !allowed.includes(a.verdict) || g.verdict === a.verdict) return null
+    return { ...judging, verdicts: { ...judging.verdicts, [a.group]: a.verdict } }
+  }
+  return null
+}
+
 /**
  * Scores one question. `answers` needs one entry per player in the game; players
  * who didn't answer have an empty value.
@@ -101,10 +138,11 @@ export function scoreQuestion(q: Question, multiplier: number, answers: Answer[]
       blanks.push(a.playerId)
       continue
     }
-    const key = judging.moved?.[a.playerId] ?? autoKey(q, a.value)
+    const key = groupKey(q, a.value, judging)
     let g = byKey.get(key)
     if (!g) {
-      g = { key, verdict: judging.verdicts?.[key] ?? (forbidden.has(key) ? "forbidden" : "ok"), players: [] }
+      const own = key.startsWith("s:") ? autoKey(q, key.slice(2)) : key // an answer split off on its own
+      g = { key, verdict: judging.verdicts?.[key] ?? (forbidden.has(own) ? "forbidden" : "ok"), players: [] }
       byKey.set(key, g)
     }
     g.players.push(a.playerId)

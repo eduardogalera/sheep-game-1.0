@@ -3,8 +3,8 @@
 A party game about thinking alike. Everyone answers the same questions on their
 own phone, and you score by giving the answer most other people will give.
 
-**Status:** in progress. Joining and answering work on the test copy, with example
-questions. The question editor, judging and results come next.
+**Status:** complete games can be played on the test copy. The real copy is not
+published yet; a rehearsal with a few friends comes first.
 
 - [Rules](docs/RULES.md): the approved rules, with worked scoring examples
 - [Screens](docs/SCREENS.md): what each screen does

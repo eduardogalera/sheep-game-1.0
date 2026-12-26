@@ -1,14 +1,22 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { MAX_ANSWER, MAX_NAME } from "../supabase/functions/_shared/engine"
-import type { PlayerView } from "../supabase/functions/_shared/handler"
+import type { PastGame } from "../supabase/functions/_shared/handler"
+import { problems } from "../supabase/functions/_shared/questions"
 import { ApiError } from "./api"
 import { api } from "./connection"
+import { Controls } from "./Controls"
+import { Editor } from "./Editor"
+import { EditorStore } from "./editorStore"
 import { errorText, initialLang, texts, type Lang, type Texts } from "./i18n"
 import { Report } from "./Report"
 import { RoomStore, safeStorage } from "./roomStore"
+import { Final, Results } from "./Results"
 import { Bolt, Sheep } from "./Sheep"
+import { Players, Share, submitting, useAction } from "./ui"
 
-const readCode = () => /^#\/([a-z]{5})$/i.exec(location.hash)?.[1].toUpperCase() ?? null
+const readCode = () => /^#\/([a-z]{5})(?:\/|$)/i.exec(location.hash)?.[1].toUpperCase() ?? null
+/** A link from the game master that moves a player to this phone. */
+const readToken = () => /^#\/[a-z]{5}\/([0-9a-f]{32})$/i.exec(location.hash)?.[1] ?? null
 const go = (code: string | null) => (location.hash = code ? `/${code}` : "/")
 const isTest = Boolean(import.meta.env.VITE_TEST_COPY)
 
@@ -40,7 +48,7 @@ export function App() {
         </button>
       </header>
       <main>
-        {code ? <Room key={code} code={code} t={t} onWhere={setWhere} onNight={setNight} /> : <Home t={t} lang={lang} />}
+        {code ? <Room key={code} code={code} t={t} lang={lang} onWhere={setWhere} onNight={setNight} /> : <Home t={t} lang={lang} />}
       </main>
       <footer>
         <Report t={t} code={code} where={code ? where : "home"} />
@@ -48,27 +56,6 @@ export function App() {
     </div>
   )
 }
-
-/** Runs one action at a time, so a double tap can't do anything twice. */
-function useAction(t: Texts) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const run = async (fn: () => Promise<void>) => {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      await fn()
-    } catch (e) {
-      setError(errorText(t, e instanceof ApiError ? e.code : "other"))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return { busy, run, error: error && <p className="error" role="alert">{error}</p> }
-}
-
-const submitting = (fn: () => void) => (e: FormEvent) => (e.preventDefault(), fn())
 
 function NameField({ t, value, onChange }: { t: Texts; value: string; onChange: (v: string) => void }) {
   return (
@@ -84,8 +71,10 @@ function Home({ t, lang }: { t: Texts; lang: Lang }) {
   const [codeText, setCodeText] = useState("")
   const [name, setName] = useState(savedName)
   const [creating, setCreating] = useState(false)
+  const [past, setPast] = useState(false)
   const last = safeStorage.getItem("sheep:last")
   const { busy, run, error } = useAction(t)
+  if (past) return <PastGames t={t} lang={lang} onBack={() => setPast(false)} />
   return (
     <>
       <div className="hero">
@@ -106,7 +95,6 @@ function Home({ t, lang }: { t: Texts; lang: Lang }) {
         >
           <h2>{t.createTitle}</h2>
           <NameField t={t} value={name} onChange={setName} />
-          <p className="hint">{t.sample}</p>
           {error}
           <button className="primary" disabled={busy || !name.trim()}>{t.create}</button>
           <button type="button" className="quiet" onClick={() => setCreating(false)}>{t.back}</button>
@@ -130,14 +118,46 @@ function Home({ t, lang }: { t: Texts; lang: Lang }) {
           </form>
           {last && <button className="secondary" onClick={() => go(last)}>{t.continueGame(last)}</button>}
           <button className="secondary" onClick={() => setCreating(true)}>{t.createTitle}</button>
+          {last && <button className="secondary" onClick={() => setPast(true)}>{t.pastGames}</button>}
         </>
       )}
     </>
   )
 }
 
-function Room({ code, t, onWhere, onNight }: { code: string; t: Texts; onWhere: (w: string) => void; onNight: (n: boolean) => void }) {
+function PastGames({ t, lang, onBack }: { t: Texts; lang: Lang; onBack: () => void }) {
+  const [games, setGames] = useState<PastGame[] | null>(null)
+  const { busy, run, error } = useAction(t)
+  const load = () => run(async () => setGames((await api.call({ action: "games" })).games))
+  useEffect(() => void load(), [])
+  return (
+    <>
+      <h2>{t.pastGames}</h2>
+      {error}
+      {error && <button className="primary" disabled={busy} onClick={load}>{t.retry}</button>}
+      {!games && !error && <p className="loading">{t.loading}</p>}
+      {games?.length === 0 && <p>{t.noGames}</p>}
+      <ul className="review">
+        {games?.map((g) => {
+          const winners = g.summary?.filter((x) => x.place === 1).map((x) => x.name)
+          return (
+            <li key={g.code}>
+              <button onClick={() => go(g.code)}>
+                <small>{new Date(g.at).toLocaleDateString(lang === "pt" ? "pt-BR" : "en-GB", { day: "numeric", month: "long", year: "numeric" })} · {g.code}</small>
+                <span>{winners ? t.winner(winners) : t.unfinished}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <button className="secondary" onClick={onBack}>{t.back}</button>
+    </>
+  )
+}
+
+function Room({ code, t, lang, onWhere, onNight }: { code: string; t: Texts; lang: Lang; onWhere: (w: string) => void; onNight: (n: boolean) => void }) {
   const [store, setStore] = useState<RoomStore | null>(null)
+  const [claimError, setClaimError] = useState<string | null>(null)
   useEffect(() => {
     const s = new RoomStore(code, api)
     setStore(s)
@@ -145,7 +165,16 @@ function Room({ code, t, onWhere, onNight }: { code: string; t: Texts; onWhere: 
       if (document.visibilityState === "visible") void s.refresh()
       void s.flush()
     }
-    void s.refresh()
+    const token = readToken()
+    if (token) {
+      // The link works once, so take it out of the address once it's used.
+      s.act({ action: "claim", token })
+        .then(() => history.replaceState(null, "", `#/${code}`))
+        .catch((e) => {
+          setClaimError(e instanceof ApiError ? e.code : "other")
+          if (!(e instanceof ApiError && e.temporary)) history.replaceState(null, "", `#/${code}`)
+        })
+    } else void s.refresh()
     const stop = api.watch(code, () => void s.refresh())
     // Phones drop live connections when the screen locks, so also check regularly.
     const timer = setInterval(() => document.visibilityState === "visible" && void s.refresh(), 10_000)
@@ -159,10 +188,17 @@ function Room({ code, t, onWhere, onNight }: { code: string; t: Texts; onWhere: 
       s.close()
     }
   }, [code])
-  return store && <RoomScreens store={store} t={t} onWhere={onWhere} onNight={onNight} />
+  if (claimError)
+    return (
+      <div className="card">
+        <p role="alert">{errorText(t, claimError)}</p>
+        <button className="primary" onClick={() => (readToken() ? location.reload() : (setClaimError(null), void store?.refresh()))}>{t.retry}</button>
+      </div>
+    )
+  return store && <RoomScreens store={store} t={t} lang={lang} onWhere={onWhere} onNight={onNight} />
 }
 
-function RoomScreens({ store, t, onWhere, onNight }: { store: RoomStore; t: Texts; onWhere: (w: string) => void; onNight: (n: boolean) => void }) {
+function RoomScreens({ store, t, lang, onWhere, onNight }: { store: RoomStore; t: Texts; lang: Lang; onWhere: (w: string) => void; onNight: (n: boolean) => void }) {
   useSyncExternalStore(store.subscribe, store.getVersion)
   const { view, error, me } = store
   const posKey = `sheep:pos:${store.code}`
@@ -174,8 +210,8 @@ function RoomScreens({ store, t, onWhere, onNight }: { store: RoomStore; t: Text
   }
   const questions = store.questions
   const current = view?.phase === "open" && !me?.submitted ? questions[pos] : undefined
-  const night = current?.question.kind === "reverse"
-  const where = error ?? (view ? `${view.phase}${current ? ` question ${pos + 1}` : me?.submitted ? " submitted" : ""}` : "loading")
+  const night = (current?.question ?? view?.results?.question)?.kind === "reverse"
+  const where = error ?? (view ? `${view.phase}${current ? ` question ${pos + 1}` : view.results ? ` question ${view.results.number} ${view.results.stage}` : me?.submitted ? " submitted" : ""}` : "loading")
   useEffect(() => onWhere(where), [where])
   useEffect(() => {
     onNight(Boolean(night))
@@ -190,13 +226,21 @@ function RoomScreens({ store, t, onWhere, onNight }: { store: RoomStore; t: Text
     return (
       <div className="card">
         <p role="alert">{errorText(t, error)}</p>
-        {error !== "room_not_found" && <button className="primary" onClick={() => store.refresh()}>{t.retry}</button>}
+        {error !== "room_not_found" && error !== "removed" && <button className="primary" onClick={() => store.refresh()}>{t.retry}</button>}
         <button className="quiet" onClick={() => go(null)}>{t.home}</button>
       </div>
     )
   if (!view || !me) return <p className="loading">{t.loading}</p>
-  if (view.phase === "lobby") return <Lobby store={store} t={t} />
-  if (me.submitted || view.phase !== "open") return <Waiting players={view.players} code={view.code} t={t} />
+  if (view.phase === "lobby") return <Lobby store={store} t={t} lang={lang} />
+  if (view.results || view.final)
+    return (
+      <>
+        {view.results ? <Results key={view.results.question.id} store={store} t={t} /> : <Final final={view.final!} players={view.players} t={t} />}
+        {me.isGm && <Controls store={store} t={t} />}
+        {view.final && <button className="secondary" onClick={() => go(null)}>{t.home}</button>}
+      </>
+    )
+  if (me.submitted) return <Waiting store={store} t={t} />
   if (current) return <QuestionScreen key={current.question.id} store={store} t={t} pos={pos} setPos={setPos} />
   return <Review store={store} t={t} setPos={setPos} />
 }
@@ -211,7 +255,7 @@ function Join({ store, t }: { store: RoomStore; t: Texts }) {
         className="card"
         onSubmit={submitting(() =>
           run(async () => {
-            await store.join(name)
+            await store.act({ action: "join", name })
             safeStorage.setItem("sheep:name", name)
           }),
         )}
@@ -225,49 +269,22 @@ function Join({ store, t }: { store: RoomStore; t: Texts }) {
   )
 }
 
-function Players({ players, t, progress }: { players: PlayerView[]; t: Texts; progress?: boolean }) {
-  return (
-    <ul className="players">
-      {players.map((p) => (
-        <li key={p.id} className={progress && !p.submitted ? "pending" : ""}>
-          <Sheep size={46} progress={progress && !p.submitted ? 0 : 1} />
-          <span className="who">
-            {p.name}
-            {(p.me || p.isGm) && <small> {[p.me && t.you, p.isGm && t.gm].filter(Boolean).join(", ")}</small>}
-          </span>
-          {progress && <span className="state">{p.submitted ? t.finished : t.answering}</span>}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function Share({ code, t }: { code: string; t: Texts }) {
-  const [copied, setCopied] = useState(false)
-  const url = `${location.origin}${location.pathname}#/${code}`
-  const share = async () => {
-    if (navigator.share) {
-      try {
-        return await navigator.share({ text: t.shareText(code), url })
-      } catch (e) {
-        if ((e as Error).name === "AbortError") return
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2500)
-    } catch {
-      prompt(t.share, url)
-    }
-  }
-  return <button className="secondary" onClick={share}>{copied ? t.copied : t.share}</button>
-}
-
-function Lobby({ store, t }: { store: RoomStore; t: Texts }) {
-  const { players, code } = store.view!
+function Lobby({ store, t, lang }: { store: RoomStore; t: Texts; lang: Lang }) {
+  const { players, code, draft } = store.view!
   const gm = store.me!.isGm
   const { busy, run, error } = useAction(t)
+  const [editor, setEditor] = useState<EditorStore | null>(null)
+  const [editing, setEditing] = useState(false)
+  useEffect(() => {
+    if (!draft) return
+    const e = new EditorStore(code, draft, api)
+    setEditor(e)
+    return () => e.close()
+  }, [Boolean(draft)])
+  useSyncExternalStore(editor?.subscribe ?? noSubscription, () => editor?.getVersion() ?? 0)
+  if (editing && editor) return <Editor editor={editor} t={t} lang={lang} onDone={() => (setEditing(false), scrollTo(0, 0))} />
+  const count = editor?.rounds.reduce((n, r) => n + r.questions.length, 0) ?? 0
+  const unfinished = editor ? problems(editor.rounds).map((p) => p.question) : []
   return (
     <>
       <div className="card">
@@ -276,13 +293,37 @@ function Lobby({ store, t }: { store: RoomStore; t: Texts }) {
         <p className="code">{code}</p>
         <Share code={code} t={t} />
       </div>
+      {editor && (
+        <div className="card">
+          <h2>{t.questionCount(count)}</h2>
+          {unfinished.length > 0 && <p className="error">{t.unfinishedQuestions(unfinished)}</p>}
+          <button className={count ? "secondary" : "primary"} onClick={() => (setEditing(true), scrollTo(0, 0))}>{count ? t.editQuestions : t.writeQuestions}</button>
+        </div>
+      )}
       <h3>{t.players(players.length)}</h3>
       <Players players={players} t={t} />
       {error}
-      {gm && <button className="primary sticky" disabled={busy} onClick={() => run(() => store.open())}>{t.openQuestions}</button>}
+      {editor && count > 0 && (
+        <button
+          className="primary sticky"
+          disabled={busy || unfinished.length > 0}
+          onClick={() =>
+            run(async () => {
+              const saved = await Promise.race([editor.flush().then(() => true), new Promise((r) => setTimeout(() => r(false), 15_000))])
+              if (!saved) throw new ApiError("network")
+              if (editor.notice) throw new ApiError(editor.notice)
+              await store.act({ action: "open" })
+            })
+          }
+        >
+          {t.openQuestions}
+        </button>
+      )}
+      {gm && <Controls store={store} t={t} />}
     </>
   )
 }
+const noSubscription = () => () => {}
 
 function SaveNote({ store, t }: { store: RoomStore; t: Texts }) {
   const touched = store.questions.some(({ question }) => store.answer(question.id).rev > 0)
@@ -386,21 +427,29 @@ function Review({ store, t, setPos }: { store: RoomStore; t: Texts; setPos: (n: 
           <button className="primary" onClick={() => setAsking(true)}>{t.submit}</button>
         </nav>
       )}
+      {store.me!.isGm && <Controls store={store} t={t} />}
     </>
   )
 }
 
-function Waiting({ players, code, t }: { players: PlayerView[]; code: string; t: Texts }) {
-  const done = useMemo(() => players.every((p) => p.submitted), [players])
+function Waiting({ store, t }: { store: RoomStore; t: Texts }) {
+  const { players, code } = store.view!
+  const gm = store.me!.isGm
+  const missing = players.filter((p) => !p.submitted).map((p) => p.name)
+  const { busy, run, error } = useAction(t)
+  const start = () => (!missing.length || confirm(t.startAsk(missing))) && run(() => store.act({ action: "start" }))
   return (
     <>
       <div className="hero small">
         <Sheep size={150} />
-        <h2>{done ? t.allDone : t.waitingTitle}</h2>
-        <p>{done ? t.allDoneHint : t.waitingHint}</p>
+        <h2>{missing.length ? t.waitingTitle : t.allDone}</h2>
+        <p>{missing.length ? t.waitingHint : gm ? t.allDoneGm : t.allDoneHint}</p>
       </div>
       <Players players={players} t={t} progress />
-      {!done && <Share code={code} t={t} />}
+      {missing.length > 0 && <Share code={code} t={t} />}
+      {error}
+      {gm && <button className={missing.length ? "secondary" : "primary sticky"} disabled={busy} onClick={start}>{missing.length ? t.startAnyway : t.start}</button>}
+      {gm && <Controls store={store} t={t} />}
     </>
   )
 }

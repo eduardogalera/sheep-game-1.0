@@ -11,7 +11,7 @@ const view = async (user: string, body: object) => (await call(user, body)).view
 
 async function room(players = 1, open = true) {
   const gm = randomUUID()
-  const { code } = await view(gm, { action: "create", name: "GM", lang: "en" })
+  const { code } = await view(gm, { action: "create", name: "GM", lang: "en", sample: true })
   const users = Array.from({ length: players }, () => randomUUID())
   await Promise.all(users.map((u, i) => call(u, { action: "join", code, name: `Player ${i}` })))
   if (open) await call(gm, { action: "open", code })
@@ -37,8 +37,9 @@ describe("joining", () => {
     await expect(call(randomUUID(), { action: "join", code, name: "Late" })).rejects.toThrow("room_full")
   })
   it("is closed once results begin, but existing players can come back", async () => {
-    const { code, users } = await room(1)
-    await db.pg.query("update rooms set phase = 'results' where code = $1", [code])
+    const { gm, code, users } = await room(1)
+    await call(gm, { action: "submit", code })
+    await call(gm, { action: "start", code })
     await expect(call(randomUUID(), { action: "join", code, name: "Late" })).rejects.toThrow("too_late")
     expect((await view(users[0], { action: "join", code, name: "x" })).phase).toBe("results")
   })
@@ -116,7 +117,7 @@ describe("secrecy", () => {
     for (const role of ["anon", "authenticated"]) {
       await db.pg.exec(`set role ${role}`)
       try {
-        for (const t of ["rooms", "players", "answers", "reports"]) await expect(db.pg.query(`select * from ${t}`)).rejects.toThrow("permission denied")
+        for (const t of ["rooms", "players", "answers", "reports", "votes"]) await expect(db.pg.query(`select * from ${t}`)).rejects.toThrow("permission denied")
         await expect(db.pg.query("select room_snapshot('X', gen_random_uuid())")).rejects.toThrow("permission denied")
       } finally {
         await db.pg.exec("reset role; set role service_role")

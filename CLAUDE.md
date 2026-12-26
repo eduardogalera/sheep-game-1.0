@@ -20,9 +20,12 @@
 ## Where things are
 - `supabase/functions/_shared/engine.ts`: scoring rules, pure code.
 - `supabase/functions/_shared/handler.ts`: what the server does with each request.
+- `supabase/functions/_shared/results.ts`: judging, challenges and moving between
+  questions, pure code. `questions.ts`: the editor's pasted lists and checks.
 - `supabase/migrations/`: tables and the functions that lock rows. Never edit a
   published migration; add a new one.
 - `src/roomStore.ts`: keeps answers on the phone until the server has them.
+  `src/editorStore.ts` does the same for the question list.
 - `npm run dev` runs everything on one computer, with a real Postgres and no accounts.
 - `npm test` runs all tests. Pushing to `main` publishes to the test copy and plays
   a game there with 20 simulated phones (`scripts/smoke.mjs`).

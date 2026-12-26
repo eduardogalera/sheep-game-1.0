@@ -29,7 +29,7 @@ const memory = (): Store => {
 }
 async function newRoom() {
   const user = randomUUID()
-  const { view } = await phone(user).call({ action: "create", name: "GM", lang: "en" })
+  const { view } = await phone(user).call({ action: "create", name: "GM", lang: "en", sample: true })
   await phone(user).call({ action: "open", code: view.code })
   return { user, code: view.code as string }
 }

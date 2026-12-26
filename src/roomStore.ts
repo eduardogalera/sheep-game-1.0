@@ -117,17 +117,19 @@ export class RoomStore {
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "server_error"
       // With a room on screen, a failed refresh is not worth interrupting anyone for.
-      if (this.view && code !== "room_not_found" && code !== "not_in_room") return
+      if (this.view && !["room_not_found", "not_in_room", "removed"].includes(code)) return
       this.view = null
       this.error = code
       this.emit()
     }
   }
-  join(name: string) {
-    return this.load({ action: "join", name })
+  /** Does something in the room and shows the result. */
+  act(body: Record<string, unknown>) {
+    return this.load(body)
   }
-  open() {
-    return this.load({ action: "open" })
+  /** Asks for something that doesn't change what's on screen. */
+  request(body: Record<string, unknown>) {
+    return this.api.call({ code: this.code, ...body })
   }
 
   set(q: string, change: Partial<Pick<SavedAnswer, "value" | "power">>) {
