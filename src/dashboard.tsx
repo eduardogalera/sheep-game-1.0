@@ -180,7 +180,7 @@ function Dashboard() {
                   <tbody>
                     {stats.recent.map((g, i) => (
                       <tr key={i}>
-                        <td>{new Date(g.at).toLocaleDateString(locale)}</td>
+                        <td>{new Date(g.at).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "2-digit" })}</td>
                         <td className="n">{g.players}</td>
                         <td>{t.phases[g.phase]}</td>
                       </tr>
