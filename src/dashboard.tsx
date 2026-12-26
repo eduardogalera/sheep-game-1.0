@@ -91,6 +91,7 @@ function Dashboard() {
   const t = lang === "pt" ? pt : en
   const locale = lang === "pt" ? "pt-BR" : "en-GB"
   const [password, setPassword] = useState(() => safeStorage.getItem(KEY) ?? "")
+  const [tries, setTries] = useState(0) // so the same password can be tried again
   const [typed, setTyped] = useState("")
   const [show, setShow] = useState(false)
   const [stats, setStats] = useState<Stats | null>(null)
@@ -136,7 +137,7 @@ function Dashboard() {
       clearInterval(timer)
       document.removeEventListener("visibilitychange", check)
     }
-  }, [password])
+  }, [password, tries])
   const leave = () => {
     safeStorage.setItem(KEY, "")
     setPassword("")
@@ -154,7 +155,7 @@ function Dashboard() {
       <main>
         <h2>{t.title}</h2>
         {!stats ? (
-          <form className="card login" onSubmit={(e) => (e.preventDefault(), setError(null), setPassword(typed))}>
+          <form className="card login" onSubmit={(e) => (e.preventDefault(), setError(null), setPassword(typed), setTries(tries + 1))}>
             <label>
               {t.password}
               <input type={show ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
@@ -164,7 +165,7 @@ function Dashboard() {
               {t.show}
             </label>
             {error && <p className="error" role="alert">{t.errors[error] ?? t.errors.other}</p>}
-            <button className="primary" disabled={busy || !typed}>{t.enter}</button>
+            <button className="primary" disabled={busy || !typed.trim()}>{t.enter}</button>
           </form>
         ) : (
           <>
