@@ -1,0 +1,20 @@
+# Run by hand from the Actions tab. Changes nothing.
+name: Check setup
+on: workflow_dispatch
+permissions:
+  contents: read
+  pages: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check-setup.sh
+        env:
+          SHEEP_REF: qqtdjlvducduxfhybfsj
+          SHEEP_TEST_REF: uvuftrhqtrngbolhgeon
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_TEST_DB_PASSWORD: ${{ secrets.SUPABASE_TEST_DB_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}

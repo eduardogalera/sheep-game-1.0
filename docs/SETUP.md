@@ -11,6 +11,8 @@ repository is public. Keys go only in GitHub's secret settings.
 3. In both projects, open **Authentication > Sign In / Providers** and turn on
    **Allow anonymous sign-ins**. Players then join without an account.
 4. Note each project's ID, under **Project Settings > General**. It isn't secret.
+   - `sheep`: `qqtdjlvducduxfhybfsj`
+   - `sheep-test`: `uvuftrhqtrngbolhgeon`
 5. Under **Account > Access Tokens**, create a token for GitHub to publish with.
    It can manage the whole Supabase account, so treat it like a password.
 
@@ -26,3 +28,7 @@ repository secret** and add:
 
 ## 3. Website
 In **Settings > Pages**, set **Source** to **GitHub Actions**.
+
+## 4. Check it
+Open **Actions > Check setup > Run workflow**. It changes nothing, and lists each
+item as OK or PROBLEM.
