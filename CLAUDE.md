@@ -30,6 +30,16 @@
 - `npm test` runs all tests. Pushing to `main` publishes to the test copy and plays
   a game there with 20 simulated phones (`scripts/smoke.mjs`).
 
+## Releasing to the real game
+Only when the owner asks, and never while people are playing. `main` goes to the test
+copy; the real game is built from the `live` branch.
+1. `git push origin main:live`
+2. `gh workflow run publish.yml --ref main -f release=true`
+
+To go back to an older version, point `live` at that commit and run step 2. That puts
+back the website and server, not the database, so migrations must keep working with the
+previous version.
+
 ## Fixing a mistake
 1. Reproduce it with a failing test.
 2. Fix it and run all tests.
